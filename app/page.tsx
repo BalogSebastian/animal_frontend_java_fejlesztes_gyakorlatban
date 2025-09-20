@@ -1,103 +1,274 @@
-import Image from "next/image";
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Animal } from '../src/types';
+import { api } from '../src/lib/api';
+import Navbar from '../src/components/Navbar';
+import AnimalForm from '../src/components/AnimalForm';
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [animals, setAnimals] = useState<Animal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [editingAnimal, setEditingAnimal] = useState<Animal | undefined>(undefined);
+  const [filter, setFilter] = useState<'all' | 'endangered' | 'safe'>('all');
+  const [searchTerm, setSearchTerm] = useState('');
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  useEffect(() => {
+    fetchAnimals();
+  }, []);
+
+  const fetchAnimals = async () => {
+    try {
+      const data = await api.getAnimals();
+      setAnimals(data);
+    } catch (error) {
+      console.error('Error fetching animals:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredAnimals = animals.filter(animal => {
+    const matchesSearch = animal.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         animal.species.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    if (filter === 'endangered') return animal.endangered && matchesSearch;
+    if (filter === 'safe') return !animal.endangered && matchesSearch;
+    return matchesSearch;
+  });
+
+  const handleAddAnimal = () => {
+    setEditingAnimal(undefined);
+    setShowForm(true);
+  };
+
+  const handleEditAnimal = (animal: Animal) => {
+    setEditingAnimal(animal);
+    setShowForm(true);
+  };
+
+  const handleFormSubmit = (animal: Animal) => {
+    if (editingAnimal) {
+      setAnimals(animals.map(a => a.id === animal.id ? animal : a));
+    } else {
+      setAnimals([...animals, animal]);
+    }
+    setShowForm(false);
+    setEditingAnimal(undefined);
+  };
+
+  const handleFormCancel = () => {
+    setShowForm(false);
+    setEditingAnimal(undefined);
+  };
+
+  const handleDeleteAnimal = async (animal: Animal) => {
+    if (!animal.id || !confirm(`Remove ${animal.name} from the system?`)) return;
+    
+    try {
+      await api.deleteAnimal(animal.id);
+      setAnimals(animals.filter(a => a.id !== animal.id));
+    } catch (error) {
+      console.error('Error deleting animal:', error);
+      alert('Failed to remove animal');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen">
+        <Navbar />
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="glass-morphism p-8 text-center">
+            <div className="w-16 h-16 border-4 border-white border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-white font-medium">Loading wildlife data...</p>
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+      </div>
+    );
+  }
+
+  if (showForm) {
+    return (
+      <div className="min-h-screen pt-24">
+        <Navbar />
+        <div className="container mx-auto px-6 py-8">
+          <AnimalForm
+            animal={editingAnimal}
+            onSubmit={handleFormSubmit}
+            onCancel={handleFormCancel}
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen">
+      <Navbar />
+      
+      <div className="pt-24 pb-12">
+        <div className="container mx-auto px-6">
+          {/* Hero Section */}
+          <div className="text-center mb-12 animate-fade-in">
+            <h1 className="text-6xl md:text-7xl font-bold text-white mb-6">
+              Wildlife <span className="gradient-text">Management</span>
+            </h1>
+            <p className="text-xl text-white/80 max-w-3xl mx-auto mb-12 leading-relaxed">
+              Advanced animal tracking and conservation management system with real-time analytics
+            </p>
+          </div>
+
+          {/* Stats Dashboard */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12 animate-slide-up">
+            <div className="stats-card">
+              <div className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+                {animals.length}
+              </div>
+              <div className="text-gray-600 font-medium">Total Animals</div>
+              <div className="text-sm text-gray-500 mt-1">In our care</div>
+            </div>
+            <div className="stats-card">
+              <div className="text-4xl font-bold bg-gradient-to-r from-red-500 to-pink-600 bg-clip-text text-transparent mb-2">
+                {animals.filter(a => a.endangered).length}
+              </div>
+              <div className="text-gray-600 font-medium">Endangered</div>
+              <div className="text-sm text-gray-500 mt-1">Need protection</div>
+            </div>
+            <div className="stats-card">
+              <div className="text-4xl font-bold bg-gradient-to-r from-green-500 to-emerald-600 bg-clip-text text-transparent mb-2">
+                {new Set(animals.map(a => a.species)).size}
+              </div>
+              <div className="text-gray-600 font-medium">Species</div>
+              <div className="text-sm text-gray-500 mt-1">Unique types</div>
+            </div>
+          </div>
+
+          {/* Control Panel */}
+          <div className="glass-morphism p-6 mb-8 animate-slide-up">
+            <div className="flex flex-col lg:flex-row gap-6 items-center justify-between">
+              {/* Search */}
+              <div className="relative flex-1 max-w-md">
+                <input
+                  type="text"
+                  placeholder="Search animals or species..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="modern-input w-full pl-12"
+                />
+                <div className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400">
+                  🔍
+                </div>
+              </div>
+
+              {/* Filters */}
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setFilter('all')}
+                  className={`modern-btn px-6 py-3 ${
+                    filter === 'all' ? '' : 'modern-btn-secondary'
+                  }`}
+                >
+                  All ({animals.length})
+                </button>
+                <button
+                  onClick={() => setFilter('endangered')}
+                  className={`modern-btn px-6 py-3 ${
+                    filter === 'endangered' ? 'modern-btn-danger' : 'modern-btn-secondary'
+                  }`}
+                >
+                  🚨 Endangered ({animals.filter(a => a.endangered).length})
+                </button>
+                <button
+                  onClick={() => setFilter('safe')}
+                  className={`modern-btn px-6 py-3 ${
+                    filter === 'safe' ? '' : 'modern-btn-secondary'
+                  }`}
+                >
+                  ✅ Safe ({animals.filter(a => !a.endangered).length})
+                </button>
+              </div>
+
+              {/* Add Button */}
+              <button onClick={handleAddAnimal} className="modern-btn px-8 py-3">
+                ➕ Add Animal
+              </button>
+            </div>
+          </div>
+
+          {/* Animals Grid */}
+          <div className="grid-modern">
+            {filteredAnimals.map((animal, index) => (
+              <div 
+                key={animal.id} 
+                className="glass-card p-6 animate-slide-up"
+                style={{ animationDelay: `${index * 0.1}s` }}
+              >
+                <div className="flex justify-between items-start mb-6">
+                  <div>
+                    <h3 className="text-2xl font-bold text-gray-800 mb-1">{animal.name}</h3>
+                    <p className="text-gray-600 font-medium">{animal.species}</p>
+                  </div>
+                  <span className={`status-badge ${animal.endangered ? 'status-endangered' : 'status-safe'}`}>
+                    {animal.endangered ? '🚨 Endangered' : '✅ Safe'}
+                  </span>
+                </div>
+
+                <div className="space-y-4 mb-6">
+                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                    <span className="text-gray-600 font-medium">Age</span>
+                    <span className="text-gray-900 font-bold">{animal.age} years</span>
+                  </div>
+                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                    <span className="text-gray-600 font-medium">Weight</span>
+                    <span className="text-gray-900 font-bold">{animal.weight} kg</span>
+                  </div>
+                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                    <span className="text-gray-600 font-medium">Habitat</span>
+                    <span className="text-gray-900 font-bold">{animal.habitat}</span>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <button 
+                    onClick={() => handleEditAnimal(animal)}
+                    className="modern-btn-secondary flex-1 py-3"
+                  >
+                    ✏️ Edit
+                  </button>
+                  <button 
+                    onClick={() => handleDeleteAnimal(animal)}
+                    className="modern-btn modern-btn-danger flex-1 py-3"
+                  >
+                    🗑️ Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {filteredAnimals.length === 0 && (
+            <div className="text-center py-16">
+              <div className="glass-morphism p-12 max-w-md mx-auto">
+                <div className="text-6xl mb-6">🦁</div>
+                <h3 className="text-2xl font-bold text-white mb-4">No animals found</h3>
+                <p className="text-white/80 mb-8">
+                  {searchTerm 
+                    ? 'Try adjusting your search terms'
+                    : filter !== 'all' 
+                      ? 'No animals match your current filter'
+                      : 'Start building your wildlife database'
+                  }
+                </p>
+                <button onClick={handleAddAnimal} className="modern-btn px-8 py-4">
+                  ➕ Add Your First Animal
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
